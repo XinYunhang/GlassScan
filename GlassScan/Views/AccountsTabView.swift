@@ -7,6 +7,7 @@ struct AccountsTabView: View {
     @Environment(ProbeCoordinator.self) private var coordinator
     @Environment(ShowerController.self) private var shower
     @Environment(LaundryController.self) private var laundry
+    @Environment(StudyController.self) private var study
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \ScanRecord.createdAt, order: .reverse) private var records: [ScanRecord]
 
@@ -25,6 +26,13 @@ struct AccountsTabView: View {
     @State private var ujingManualToken = ""
     @State private var ujingCooldown = 0
     @State private var ujingBusy = false
+
+    // Chaoxing state
+    @State private var chaoxingPhone = KeychainStore.read(.chaoxingPhone)
+    @State private var chaoxingPassword = ""
+    @State private var chaoxingCookiePreview = Sanitizer.maskTokenPreview(KeychainStore.read(.chaoxingCookie))
+    @State private var chaoxingManualCookie = ""
+    @State private var chaoxingBusy = false
 
     @State private var feedbackMessage: String?
 
@@ -133,6 +141,60 @@ struct AccountsTabView: View {
                     Label("U净（洗衣机 / 烘干机）", systemImage: "washer.fill")
                 }
 
+                // MARK: - Chaoxing (Study / DDL / Sign-in / Timetable)
+                Section {
+                    LabeledContent("登录状态", value: chaoxingCookiePreview)
+                    if study.isLoggedIn {
+                        if !study.accountName.isEmpty {
+                            LabeledContent("姓名", value: study.accountName)
+                        }
+                        if !chaoxingPhone.isEmpty {
+                            LabeledContent("绑定手机", value: Sanitizer.maskPhone(chaoxingPhone))
+                        }
+                        if !study.courses.isEmpty {
+                            LabeledContent("已同步数据", value: "\(study.courses.count) 门课 · \(study.unfinishedHomeworkCount + study.unfinishedExamCount) 待办")
+                        }
+
+                        Button {
+                            Task {
+                                chaoxingBusy = true
+                                defer { chaoxingBusy = false }
+                                await study.refreshAll()
+                                feedbackMessage = study.lastError ?? "已刷新学习通课程、DDL、通知与课表"
+                            }
+                        } label: {
+                            Label("立即同步学习通数据", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                        .disabled(chaoxingBusy || study.isRefreshing)
+
+                        DisclosureGroup("切换账号 / 重新登录") {
+                            chaoxingLoginInputs
+                        }
+
+                        Button("退出学习通账号", role: .destructive) {
+                            KeychainStore.delete(.chaoxingCookie)
+                            KeychainStore.delete(.chaoxingUID)
+                            KeychainStore.delete(.chaoxingName)
+                            study.clearAccountData()
+                            refreshPreviews()
+                            feedbackMessage = "已清除学习通登录态"
+                        }
+                    } else {
+                        chaoxingLoginInputs
+                    }
+
+                    DisclosureGroup("手动粘贴学习通 Cookie") {
+                        TextField("粘贴 Cookie（含 UID=...; vc3=...）", text: $chaoxingManualCookie)
+                            .font(.caption.monospaced())
+                        Button("保存 Cookie") {
+                            saveManualChaoxingCookie()
+                        }
+                        .disabled(chaoxingManualCookie.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                } header: {
+                    Label("超星学习通（DDL / 课表 / 签到）", systemImage: "graduationcap.fill")
+                }
+
                 // MARK: - Logs, Debug Records & Settings
                 Section("日志、采样与脱敏导出") {
                     NavigationLink {
@@ -232,9 +294,74 @@ struct AccountsTabView: View {
         .disabled(ujingBusy || ujingPhone.count < 11 || ujingCaptcha.isEmpty)
     }
 
+    @ViewBuilder
+    private var chaoxingLoginInputs: some View {
+        TextField("学习通手机号", text: $chaoxingPhone)
+            .keyboardType(.numberPad)
+
+        SecureField("学习通密码", text: $chaoxingPassword)
+
+        Button {
+            loginChaoxing()
+        } label: {
+            Label(chaoxingBusy ? "正在登录学习通…" : "登录超星学习通", systemImage: "graduationcap.fill")
+        }
+        .buttonStyle(.glassProminent)
+        .tint(.mint)
+        .disabled(chaoxingBusy || chaoxingPhone.count < 11 || chaoxingPassword.isEmpty)
+    }
+
     private func refreshPreviews() {
         ujingTokenPreview = Sanitizer.maskTokenPreview(KeychainStore.read(.ujingToken))
         qiekjTokenPreview = Sanitizer.maskTokenPreview(KeychainStore.read(.qiekjToken))
+        chaoxingCookiePreview = Sanitizer.maskTokenPreview(KeychainStore.read(.chaoxingCookie))
+    }
+
+    private func loginChaoxing() {
+        chaoxingBusy = true
+        feedbackMessage = nil
+        let pwd = chaoxingPassword
+        Task {
+            defer { chaoxingBusy = false }
+            do {
+                let res = try await ChaoxingClient.shared.login(phone: chaoxingPhone, password: pwd)
+                KeychainStore.save(chaoxingPhone, for: .chaoxingPhone)
+                KeychainStore.save(res.cookieHeader, for: .chaoxingCookie)
+                KeychainStore.save(res.uid, for: .chaoxingUID)
+                if !res.name.isEmpty {
+                    KeychainStore.save(res.name, for: .chaoxingName)
+                }
+                chaoxingPassword = ""
+                refreshPreviews()
+                feedbackMessage = "学习通登录成功！正在自动拉取作业 DDL、通知与课表…"
+                await study.refreshAll()
+                if let err = study.lastError {
+                    feedbackMessage = "已登录，但同步提醒：\(err)"
+                } else {
+                    let ttCount = study.timetable?.lessons.count ?? 0
+                    feedbackMessage = "学习通同步完成：\(study.courses.count) 门课，\(study.unfinishedHomeworkCount + study.unfinishedExamCount) 项待办，本周课表 \(ttCount) 节。"
+                }
+            } catch {
+                feedbackMessage = "学习通登录失败：\(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func saveManualChaoxingCookie() {
+        let raw = chaoxingManualCookie.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else { return }
+        KeychainStore.save(raw, for: .chaoxingCookie)
+        chaoxingManualCookie = ""
+        refreshPreviews()
+        feedbackMessage = "已保存学习通 Cookie，正在同步数据…"
+        Task {
+            let uid = await ChaoxingClient.shared.extractUID(from: raw)
+            if !uid.isEmpty { KeychainStore.save(uid, for: .chaoxingUID) }
+            if let name = await ChaoxingClient.shared.fetchDisplayName(cookieHeader: raw), !name.isEmpty {
+                KeychainStore.save(name, for: .chaoxingName)
+            }
+            await study.refreshAll()
+        }
     }
 
     private func sendUjingCaptcha() {

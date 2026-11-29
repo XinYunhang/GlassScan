@@ -59,11 +59,17 @@ enum Sanitizer {
             caseInsensitive: true
         )
 
-        // 4. Mask Bearer headers in text
+        // 4. Mask Bearer headers & Chaoxing sensitive cookie values in text
         output = replaceRegex(
             in: output,
             pattern: #"Bearer\s+[A-Za-z0-9._-]{8,}"#,
             replacement: "Bearer ***",
+            caseInsensitive: true
+        )
+        output = replaceRegex(
+            in: output,
+            pattern: #"\b(vc3|uf|_d)=[^;\s]+"#,
+            replacement: "$1=***",
             caseInsensitive: true
         )
 

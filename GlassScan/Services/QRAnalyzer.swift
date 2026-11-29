@@ -14,7 +14,7 @@ struct QRAnalysisResult {
 enum QRAnalyzer {
     private static let deviceParamKeys: [String] = [
         "goodsid", "goods_id", "deviceid", "device_id", "deviceno", "device_no",
-        "nimei", "imei", "sn", "code", "id", "mac", "uuid", "qr", "qrcode", "no"
+        "nimei", "imei", "sn", "aid", "activeid", "code", "id", "mac", "uuid", "qr", "qrcode", "no"
     ]
 
     static func analyze(rawText: String, existingRecords: [ScanRecord]) -> QRAnalysisResult {
@@ -28,7 +28,15 @@ enum QRAnalyzer {
         let path = url?.path ?? ""
 
         var queryEntries: [KeyValueEntry] = []
-        if let items = components?.queryItems {
+        if trimmed.uppercased().hasPrefix("SIGNIN:") {
+            let body = String(trimmed.dropFirst("SIGNIN:".count))
+            for pair in body.split(separator: "&") {
+                let parts = pair.split(separator: "=", maxSplits: 1)
+                if parts.count == 2 {
+                    queryEntries.append(KeyValueEntry(key: String(parts[0]), value: String(parts[1])))
+                }
+            }
+        } else if let items = components?.queryItems {
             queryEntries = items.map { KeyValueEntry(key: $0.name, value: $0.value ?? "") }
         }
 
@@ -99,6 +107,9 @@ enum QRAnalyzer {
                 return .ujingHairdryer
             }
             return .ujing
+        }
+        if lower.hasPrefix("signin:") || host.contains("chaoxing.com") || lower.contains("chaoxing.com") {
+            return .chaoxing
         }
         if host.contains("puwise") || lower.contains("puwise.com") || lower.contains("puwise.cn") {
             return .shehuitong

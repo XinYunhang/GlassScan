@@ -13,6 +13,7 @@ enum LogLevel: String, Codable, CaseIterable, Sendable {
 enum LogModule: String, Codable, CaseIterable, Identifiable, Sendable {
     case shower = "洗澡"
     case laundry = "洗衣"
+    case study = "学习"
     case scan = "扫码"
     case auth = "账号"
     case network = "网络"

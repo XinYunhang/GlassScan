@@ -6,6 +6,10 @@ enum KeychainKey: String {
     case ujingPhone = "ujing_mobile"
     case qiekjToken = "qiekj_api_token"
     case qiekjPhone = "qiekj_mobile"
+    case chaoxingCookie = "chaoxing_cookie_header"
+    case chaoxingUID = "chaoxing_uid"
+    case chaoxingPhone = "chaoxing_phone"
+    case chaoxingName = "chaoxing_name"
 }
 
 enum KeychainStore {

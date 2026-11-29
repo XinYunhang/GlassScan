@@ -8,6 +8,7 @@ struct GlassScanApp: App {
     @State private var coordinator = ProbeCoordinator()
     @State private var showerController = ShowerController()
     @State private var laundryController = LaundryController()
+    @State private var studyController = StudyController()
 
     var body: some Scene {
         WindowGroup {
@@ -15,6 +16,7 @@ struct GlassScanApp: App {
                 .environment(coordinator)
                 .environment(showerController)
                 .environment(laundryController)
+                .environment(studyController)
                 .onOpenURL { url in
                     if url.scheme?.lowercased() == AlipayLauncher.callbackScheme {
                         Task {

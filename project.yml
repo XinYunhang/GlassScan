@@ -33,12 +33,14 @@ targets:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-        NSCameraUsageDescription: "扫描胖乖洗澡与 U净洗衣设备二维码"
+        NSCameraUsageDescription: "扫描胖乖洗澡、U净洗衣与学习通课堂二维码"
         NSPhotoLibraryUsageDescription: "从相册选取二维码图片进行识别"
-        NSLocationWhenInUseUsageDescription: "用于搜索你附近的 U净洗衣房空闲看板"
+        NSLocationWhenInUseUsageDescription: "用于搜索附近 U净洗衣房空闲看板及学习通课堂定位签到"
         LSApplicationQueriesSchemes:
           - alipay
           - alipays
+          - cxstudy
+          - chaoxing
         CFBundleURLTypes:
           - CFBundleTypeRole: Editor
             CFBundleURLName: com.xinyunhang.glassscan
@@ -47,8 +49,8 @@ targets:
     settings:
       base:
         PRODUCT_NAME: GlassScan
-        MARKETING_VERSION: "1.4.0"
-        CURRENT_PROJECT_VERSION: "8"
+        MARKETING_VERSION: "1.5.0"
+        CURRENT_PROJECT_VERSION: "9"
         TARGETED_DEVICE_FAMILY: "1"
         SUPPORTS_MACCATALYST: NO
     scheme:

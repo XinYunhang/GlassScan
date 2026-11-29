@@ -9,6 +9,7 @@ struct ScanTabView: View {
     @Environment(ProbeCoordinator.self) private var coordinator
     @Environment(ShowerController.self) private var shower
     @Environment(LaundryController.self) private var laundry
+    @Environment(StudyController.self) private var study
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \ScanRecord.createdAt, order: .reverse) private var records: [ScanRecord]
 
@@ -37,7 +38,7 @@ struct ScanTabView: View {
             }
             .ignoresSafeArea()
 
-            ScanReticleOverlay(isProbing: coordinator.isProbing || laundry.isWorking)
+            ScanReticleOverlay(isProbing: coordinator.isProbing || laundry.isWorking || study.isSigningIn)
                 .allowsHitTesting(false)
 
             VStack(spacing: 14) {
@@ -272,6 +273,22 @@ struct ScanTabView: View {
                         }
                         .buttonStyle(.glassProminent)
                         .tint(.purple)
+                    } else if record.platform == .chaoxing {
+                        Button {
+                            Task {
+                                let outcome = await study.signInFromQRCode(record.rawText)
+                                showToast(outcome.message)
+                                if outcome.needsOfficialFallback, let appURL = URL(string: "cxstudy://") {
+                                    _ = await UIApplication.shared.open(appURL)
+                                }
+                            }
+                        } label: {
+                            Label(study.isSigningIn ? "签到中…" : "原生签到", systemImage: "graduationcap.fill")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.glassProminent)
+                        .tint(.mint)
+                        .disabled(study.isSigningIn)
                     } else if record.platform == .shehuitong {
                         Button {
                             if let url = URL(string: "alipays://platformapi/startapp?saId=10000007") {
@@ -389,6 +406,25 @@ struct ScanTabView: View {
         )
 
         Task {
+            // In business mode, handle Chaoxing classroom QR sign-in natively inside GlassScan (zero app switching!)
+            if businessMode && analysis.platform == .chaoxing {
+                showToast("已识别学习通课堂码，正在原生签到…")
+                let savedRecord = await coordinator.handleScannedCode(
+                    rawText: rawText,
+                    symbology: symbology,
+                    source: source,
+                    context: modelContext,
+                    existingRecords: records,
+                    skipAutoProbes: true
+                )
+                let outcome = await study.signInFromQRCode(rawText)
+                showToast(outcome.message)
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) {
+                    latestRecord = savedRecord
+                }
+                return
+            }
+
             // In business mode, route Ujing hairdryer (/6d/) straight to official Alipay mini-program!
             if businessMode && analysis.platform == .ujingHairdryer {
                 showToast("已识别 U净吹风机，正在拉起支付宝小程序…")
@@ -492,6 +528,7 @@ struct ScanTabView: View {
         case .pangguai: return .cyan
         case .ujing: return .indigo
         case .ujingHairdryer: return .purple
+        case .chaoxing: return .mint
         case .shehuitong: return .teal
         case .alipay: return .blue
         case .wechat: return .green

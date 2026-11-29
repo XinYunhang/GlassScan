@@ -3,6 +3,7 @@ import SwiftUI
 enum LiquidBackdropStyle {
     case shower
     case laundry
+    case study
     case neutral
 }
 
@@ -77,6 +78,32 @@ struct LiquidBackdrop: View {
                     Color(red: 0.96, green: 0.96, blue: 0.99),
                     Color(red: 0.94, green: 0.95, blue: 0.99),
                     Color(red: 0.97, green: 0.97, blue: 1.00)
+                ]
+            }
+        case .study:
+            if isDark {
+                return [
+                    Color(red: 0.03, green: 0.14, blue: 0.12),
+                    Color(red: 0.05, green: 0.22, blue: 0.19),
+                    Color(red: 0.04, green: 0.13, blue: 0.16),
+                    Color(red: 0.04, green: 0.18, blue: 0.15),
+                    Color(red: 0.07, green: 0.30, blue: 0.25),
+                    Color(red: 0.05, green: 0.17, blue: 0.20),
+                    Color(red: 0.02, green: 0.07, blue: 0.07),
+                    Color(red: 0.04, green: 0.11, blue: 0.10),
+                    Color(red: 0.02, green: 0.07, blue: 0.09)
+                ]
+            } else {
+                return [
+                    Color(red: 0.85, green: 0.97, blue: 0.93),
+                    Color(red: 0.78, green: 0.95, blue: 0.90),
+                    Color(red: 0.88, green: 0.97, blue: 0.96),
+                    Color(red: 0.89, green: 0.98, blue: 0.94),
+                    Color(red: 0.74, green: 0.93, blue: 0.88),
+                    Color(red: 0.86, green: 0.96, blue: 0.94),
+                    Color(red: 0.95, green: 0.99, blue: 0.97),
+                    Color(red: 0.92, green: 0.98, blue: 0.96),
+                    Color(red: 0.96, green: 0.99, blue: 0.98)
                 ]
             }
         case .neutral:

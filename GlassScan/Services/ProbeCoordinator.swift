@@ -140,8 +140,8 @@ final class ProbeCoordinator {
     ) async -> [ProbeEntry] {
         var results: [ProbeEntry] = []
 
-        // 1. Generic read-only HTTP probe for any http(s) QR URL
-        if autoHTTPProbe, rawText.lowercased().hasPrefix("http://") || rawText.lowercased().hasPrefix("https://") {
+        // 1. Generic read-only HTTP probe for any http(s) QR URL (skip Chaoxing classroom QR to avoid duplicate hits)
+        if autoHTTPProbe, platform != .chaoxing, rawText.lowercased().hasPrefix("http://") || rawText.lowercased().hasPrefix("https://") {
             let httpEntry = await HTTPProber.probe(urlString: rawText)
             results.append(httpEntry)
         }
@@ -169,6 +169,21 @@ final class ProbeCoordinator {
                     durationMs: 0,
                     summary: "已识别为 U净吹风机并解析支付宝小程序直达链接",
                     rawBody: launchURL
+                )
+            )
+        } else if platform == .chaoxing {
+            let parsed = ChaoxingQRSignPayload.parse(from: rawText)
+            let summary = parsed.map { "已识别学习通课堂签到码：activeId=\($0.activeId)" + ($0.enc.isEmpty ? "" : " · 含校验 enc") }
+                ?? "已识别学习通二维码并保存原文"
+            results.append(
+                ProbeEntry(
+                    probeType: "chaoxing_qr_parse",
+                    title: "学习通课堂二维码解析",
+                    method: "LOCAL",
+                    endpoint: rawText,
+                    success: true,
+                    durationMs: 0,
+                    summary: summary
                 )
             )
         } else if platform == .shehuitong {

@@ -3,6 +3,7 @@ import SwiftUI
 enum AppTabSelection: Hashable {
     case shower
     case laundry
+    case study
     case scan
     case accounts
 }
@@ -12,6 +13,7 @@ struct RootTabView: View {
 
     @Environment(ShowerController.self) private var shower
     @Environment(LaundryController.self) private var laundry
+    @Environment(StudyController.self) private var study
 
     private var showerActive: Bool {
         if case .running = shower.phase { return true }
@@ -34,6 +36,11 @@ struct RootTabView: View {
                 LaundryTabView(selectedTab: $selectedTab)
             }
             .badge(laundryHasActiveOrder ? 1 : 0)
+
+            Tab("学习", systemImage: "graduationcap.fill", value: AppTabSelection.study) {
+                StudyTabView(selectedTab: $selectedTab)
+            }
+            .badge(study.badgeCount)
 
             Tab("扫码", systemImage: "qrcode.viewfinder", value: AppTabSelection.scan) {
                 ScanTabView(selectedTab: $selectedTab)
